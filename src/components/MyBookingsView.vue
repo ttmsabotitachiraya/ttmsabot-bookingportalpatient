@@ -71,7 +71,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, onUnmounted } from 'vue'
 import Swal from 'sweetalert2'
 import { useSupabase } from '../composables/useSupabase'
 import { useHelpers } from '../composables/useHelpers'
@@ -96,18 +96,26 @@ const bookings = ref<Booking[]>([])
 // ----------------------------------------------------------------
 //  Load bookings on mount
 // ----------------------------------------------------------------
-async function loadBookings() {
-  isLoading.value = true
+async function loadBookings(silent = false) {
+  if (!silent) isLoading.value = true
   try {
     const { data, error } = await findMyBookings(props.patient.patient_id)
     if (error) throw error
     bookings.value = data ?? []
   } catch (err) {
     console.error('Error loading bookings:', err)
-    Swal.fire('เกิดข้อผิดพลาด', 'ไม่สามารถโหลดข้อมูลนัดหมายได้ กรุณาลองใหม่อีกครั้ง', 'error')
-    bookings.value = []
+    if (!silent) {
+      Swal.fire('เกิดข้อผิดพลาด', 'ไม่สามารถโหลดข้อมูลนัดหมายได้ กรุณาลองใหม่อีกครั้ง', 'error')
+      bookings.value = []
+    }
   } finally {
-    isLoading.value = false
+    if (!silent) isLoading.value = false
+  }
+}
+
+function refreshOnFocus() {
+  if (document.visibilityState === 'visible') {
+    void loadBookings(true)
   }
 }
 
@@ -173,6 +181,13 @@ async function handleCancel(booking: Booking) {
 }
 
 onMounted(() => {
-  loadBookings()
+  void loadBookings()
+  window.addEventListener('focus', refreshOnFocus)
+  document.addEventListener('visibilitychange', refreshOnFocus)
+})
+
+onUnmounted(() => {
+  window.removeEventListener('focus', refreshOnFocus)
+  document.removeEventListener('visibilitychange', refreshOnFocus)
 })
 </script>

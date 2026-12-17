@@ -82,7 +82,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, nextTick } from 'vue'
+import { ref, computed, onMounted, onUnmounted, nextTick } from 'vue'
 import { useSupabase } from '../composables/useSupabase'
 import { useHelpers } from '../composables/useHelpers'
 import type { Patient, Booking, DashboardStats } from '../types'
@@ -119,16 +119,17 @@ const appointmentMonth = computed(() => {
   })
 })
 
-async function loadNextAppointment() {
+async function loadNextAppointment(silent = false) {
+  if (!silent) loadingAppointment.value = true
   try {
     const { data, error } = await findMyBookings(props.patient.patient_id)
     if (error) throw error
     nextBooking.value = data && data.length > 0 ? data[0] : null
   } catch (err) {
     console.error('Error loading next appointment:', err)
-    nextBooking.value = null
+    if (!silent) nextBooking.value = null
   } finally {
-    loadingAppointment.value = false
+    if (!silent) loadingAppointment.value = false
   }
 }
 
@@ -154,8 +155,21 @@ async function loadStats() {
   }
 }
 
+function refreshOnFocus() {
+  if (document.visibilityState === 'visible') {
+    void loadNextAppointment(true)
+  }
+}
+
 onMounted(() => {
-  loadNextAppointment()
-  loadStats()
+  void loadNextAppointment()
+  void loadStats()
+  window.addEventListener('focus', refreshOnFocus)
+  document.addEventListener('visibilitychange', refreshOnFocus)
+})
+
+onUnmounted(() => {
+  window.removeEventListener('focus', refreshOnFocus)
+  document.removeEventListener('visibilitychange', refreshOnFocus)
 })
 </script>

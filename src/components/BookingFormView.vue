@@ -480,4 +480,16 @@ onMounted(() => {
     phone.value = props.patient.phone_number
   }
 })
+
+// Keep the primary booker fields in sync when latest patient data arrives
+watch(
+  () => [props.patient.first_name, props.patient.last_name, props.patient.phone_number],
+  () => {
+    if (isPrimaryBooker.value) {
+      firstName.value = props.patient.first_name
+      lastName.value = props.patient.last_name
+      phone.value = props.patient.phone_number
+    }
+  },
+)
 </script>

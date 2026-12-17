@@ -159,8 +159,9 @@
 </template>
 
 <script setup lang="ts">
-import { ref, provide, onMounted } from 'vue'
+import { ref, provide, onMounted, onUnmounted } from 'vue'
 import Swal from 'sweetalert2'
+import { useSupabase } from './composables/useSupabase'
 import type { Patient, PageName, PageOptions, Filters } from './types'
 
 import LoginView from './components/LoginView.vue'
@@ -170,6 +171,8 @@ import BookingFlowStartView from './components/BookingFlowStartView.vue'
 import MySlotsView from './components/MySlotsView.vue'
 import BookingFormView from './components/BookingFormView.vue'
 import MyBookingsView from './components/MyBookingsView.vue'
+
+const { checkPatientRegistration } = useSupabase()
 
 // ----------------------------------------------------------------
 //  State
@@ -197,6 +200,16 @@ function navigateTo(page: PageName, options: PageOptions = {}) {
 // ----------------------------------------------------------------
 //  Auth Handlers
 // ----------------------------------------------------------------
+async function refreshPatientData() {
+  const current = currentPatient.value
+  if (!current) return
+  const { data, error } = await checkPatientRegistration(current.patient_id)
+  if (!error && data) {
+    currentPatient.value = data
+    localStorage.setItem('patientData', JSON.stringify(data))
+  }
+}
+
 function handleLoginSuccess(patient: Patient) {
   currentPatient.value = patient
   localStorage.setItem('patientData', JSON.stringify(patient))
@@ -205,6 +218,8 @@ function handleLoginSuccess(patient: Patient) {
 
 function handleConfirmLogin(patient: Patient) {
   currentPatient.value = patient
+  localStorage.setItem('patientData', JSON.stringify(patient))
+  void refreshPatientData()
   navigateTo('dashboard')
 }
 
@@ -220,6 +235,7 @@ function handleLogout() {
 //  Booking Complete
 // ----------------------------------------------------------------
 function handleBookingComplete() {
+  void refreshPatientData()
   navigateTo('dashboard')
 }
 
@@ -231,16 +247,26 @@ function handleCancelRemaining() {
   navigateTo('dashboard')
 }
 
+function refreshPatientOnFocus() {
+  if (document.visibilityState === 'visible' && currentPatient.value) {
+    void refreshPatientData()
+  }
+}
+
 // ----------------------------------------------------------------
 //  Initialise portal on mount
 // ----------------------------------------------------------------
 onMounted(() => {
+  window.addEventListener('focus', refreshPatientOnFocus)
+  document.addEventListener('visibilitychange', refreshPatientOnFocus)
+
   const saved = localStorage.getItem('patientData')
   if (saved) {
     try {
       const patient = JSON.parse(saved) as Patient
       currentPatient.value = patient
       navigateTo('welcomeBack')
+      void refreshPatientData()
     } catch {
       localStorage.removeItem('patientData')
       navigateTo('login')
@@ -248,5 +274,10 @@ onMounted(() => {
   } else {
     navigateTo('login')
   }
+})
+
+onUnmounted(() => {
+  window.removeEventListener('focus', refreshPatientOnFocus)
+  document.removeEventListener('visibilitychange', refreshPatientOnFocus)
 })
 </script>
